@@ -1,8 +1,11 @@
 .build/
 .swiftpm/
-dist/
-Resources/AppIcon.iconset/
 DerivedData/
+dist/
+target/
+/build/
+src-tauri/gen/
+legacy/swift/Resources/AppIcon.iconset/
 .DS_Store
 node_modules/
 npm-debug.log*
