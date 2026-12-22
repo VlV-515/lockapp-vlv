@@ -1,25 +1,49 @@
 # Architecture
 
-Lockapp vlv is a Swift Package Manager executable packaged as a macOS `.app`.
+Lockapp vlv is a menu bar app (`LSUIElement`) in Rust, with its windows in Tauri 2 and Svelte 5.
 
-## Runtime Shape
+## Why Tauri
 
-- `AppDelegate` owns lifecycle, status item, popover, settings window, app monitor, and overlay controller.
-- `AppState` bridges SwiftUI views with persisted settings.
-- `AppSettings` stores local preferences in `UserDefaults`.
-- `AppBranding` owns app identity, the custom bundle icon source, and the selectable menu bar icon definitions.
-- `KeychainPasswordStore` stores the master password in Keychain.
-- `ApplicationMonitor` watches `NSWorkspace` activation changes and periodically checks the frontmost application.
-- `LockOverlayController` creates one high-level overlay window per screen.
+The interface is three small screens whose design matters, and CSS gives full control over them. The parts that must be fast or cannot fail are native: the watcher, the menu bar icon, the covers and the Keychain. The cost is a larger app and more memory while a window is open. [Benchmarks](benchmarks.md) has the numbers.
 
-## Locking Model
+## Components
 
-The app does not inject into, modify, or sandbox other apps. It detects when a configured app is frontmost and places a full-screen overlay above it. Unlocking removes the overlay. Closing the protected app calls `terminate()` on the `NSRunningApplication`.
+`crates/core`, rules with `#![forbid(unsafe_code)]`:
 
-## Language Model
+- `application.rs`: the protected list, its stored format and how a running app is matched.
+- `guard.rs`: which app is covered and which ones are unlocked.
+- `password.rs`, `settings.rs`, `localization.rs`: validation, defaults and texts.
 
-English is the default language. Spanish (Mexico) is available from Settings and affects app UI copy.
+`src-tauri`, macOS integration:
 
-## Menu Bar Icon Model
+- `lib.rs`: start, and what follows each decision of the guard.
+- `monitor.rs`: notifications of apps that come to the front or quit, and of displays that change.
+- `lock_screen.rs`: covers, form and shortcut.
+- `menu_panel.rs`, `preferences.rs`, `tray.rs`: panel, settings window and menu bar icon.
+- `keychain.rs`, `store.rs`, `model.rs`: password, preferences and shared state.
+- `commands.rs`: what the interface can ask for. It checks access here, not in the page.
+- `applications.rs`, `login_item.rs`, `links.rs`, `appearance.rs`, `main_loop.rs`: helpers.
 
-The menu bar icon is a template SF Symbol selected from Settings and persisted in `UserDefaults` as `menuBarIcon`. The default remains `lock`; alternate document, folder, calendar, grid, and gear icons are intentionally generic so the utility can blend into the menu bar without changing locking behavior.
+`src`: `lib/app.svelte.ts` holds the state sent by Rust, `lib/logic.ts` the rules without a screen, and `lib/demo.ts` fictional answers for the browser.
+
+## Locking
+
+1. `NSWorkspace` reports the app that comes to the front.
+2. The core decides whether it is protected and still locked.
+3. A native cover appears on every display. It takes the keyboard without letting anything typed reach another app: Lockapp vlv is active while it covers, and unlocking brings the protected app back.
+4. The password form loads over the main display. If it fails, the covers stay and the shortcut still works.
+5. The right password removes everything. The app stays unlocked until it quits.
+
+With `Shift + Option + Command + Esc` the app is asked to quit, and the displays stay covered until it does.
+
+The app does not inject into, modify, or sandbox other apps. It is a visual gate.
+
+## Password
+
+The Keychain item is the one of the Swift versions: the bundle identifier as service and `master` as account. Only a missing item creates the default password. If macOS denies access, nothing is unlocked and the screen says so.
+
+macOS ties that access to the signature of the app. Ad-hoc signatures change with every version, so macOS can ask again after an update.
+
+## Memory
+
+The web views are created when a window opens and destroyed when it closes. In the background there is only the native part.

@@ -1,79 +1,62 @@
 # Command Reference
 
-Use these commands for both human and Codex workflows.
+Requires Node.js 22 and Rust 1.88 or newer, from rustup, and the Xcode Command Line Tools.
 
-## Build
-
-```bash
-swift build
-```
-
-Compiles the debug SwiftPM executable.
-
-## Generate App Icon
+## Develop
 
 ```bash
-./scripts/generate-app-icon.sh
+npm ci
+npm run dev
 ```
 
-Renders `Resources/AppIcon.png` and `Resources/AppIcon.icns` from the Swift drawing source used by the packaged app.
+Opens the interface in a browser with fictional data. To run the real app, see [local testing](local-testing.md).
 
-## Package App
+## Validate
 
 ```bash
-./scripts/package-app.sh 1.2.0
+npm run check && npm test
+cargo test --workspace
+cargo clippy --workspace --all-targets -- -D warnings
+cargo fmt --check
+./scripts/parity/run.sh
 ```
 
-Creates and ad-hoc signs:
+The last one compiles the original Swift code and compares both versions with the same data: 39,168 app matches, the apps of macOS, the preferences in both directions and the texts. It uses throwaway preferences and never reads the Keychain.
 
-```text
-dist/Lockapp vlv.app
-```
+## Texts
 
-The packaging step copies `Resources/AppIcon.icns` into the app bundle and declares it with `CFBundleIconFile`.
-
-This app is ad-hoc signed only. It is not Developer ID signed and not notarized.
-
-## Package Release
+They live in `crates/core/src/localization.rs`. After changing them:
 
 ```bash
-./scripts/package-release.sh 1.2.0
+cargo run -p lockapp-core --example texts > src/lib/texts.json
 ```
 
-Creates:
-
-```text
-dist/Lockapp-vlv-1.2.0-macos-unsigned.zip
-dist/Lockapp-vlv-1.2.0-macos-unsigned.zip.sha256
-```
-
-Verify from `dist`:
+## Icons
 
 ```bash
-cd dist
-shasum -a 256 -c "Lockapp-vlv-1.2.0-macos-unsigned.zip.sha256"
+python3 scripts/generate-app-icon.py
 ```
 
-## Prepare SourceForge Mirror
+Renders `Support/AppIcon.svg` and `Support/TrayIcon.svg`.
+
+## Package
 
 ```bash
-./scripts/prepare-sourceforge-release.sh 1.2.0
+./scripts/package-app.sh
 ```
 
-Creates `dist/sourceforge/v1.2.0/` with the ZIP, checksum, and release notes.
-
-## Publish SourceForge Mirror
+Leaves `dist/Lockapp vlv.app` with an ad-hoc signature. It stops if the versions differ or if the binary contains the home folder of the builder.
 
 ```bash
-./scripts/publish-sourceforge.sh 1.2.0 vlv lockapp-vlv
+./scripts/package-release.sh
 ```
 
-Requires working SourceForge SSH access. The script keeps normal SSH host-key verification enabled.
+Also creates the ZIP and its checksum. [Release workflow](release.md) and [SourceForge](sourceforge.md) continue from there.
 
-## Open Packaged App
+## Swift version
 
 ```bash
-open "/Users/vlv/Sites/SideProjects/lockapp-vlv/dist/Lockapp vlv.app"
+./legacy/swift/scripts/package-app.sh
 ```
 
-This launches the GUI app. Agents should only run it when explicitly asked.
+Leaves version 1.2.0 in `legacy/swift/dist/`.

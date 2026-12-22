@@ -1,42 +1,23 @@
-# SourceForge Mirror Workflow
+# SourceForge Mirror
 
-SourceForge is a secondary mirror for Lockapp vlv release assets. GitHub Releases remains the primary public download channel.
+[SourceForge](https://sourceforge.net/projects/lockapp-vlv/) has the same files as GitHub Releases, never a separate build.
 
-Default values:
-
-- Username: `vlv`.
-- Project name: `lockapp-vlv`.
-- Remote host: `frs.sourceforge.net`.
-- Remote folder: `/home/frs/project/lockapp-vlv/v1.2.0`.
-
-## Prepare Local Mirror Folder
+## Prepare
 
 ```bash
-./scripts/prepare-sourceforge-release.sh 1.2.0
+./scripts/prepare-sourceforge-release.sh
 ```
 
-Expected folder:
-
-```text
-dist/sourceforge/v1.2.0/
-```
-
-Expected files:
-
-```text
-Lockapp-vlv-1.2.0-macos-unsigned.zip
-Lockapp-vlv-1.2.0-macos-unsigned.zip.sha256
-README-v1.2.0.md
-```
+Leaves the ZIP, its checksum and the release notes in `dist/sourceforge/v2.0.0/`.
 
 ## Publish
 
-Only run this after SourceForge SSH access is configured and the host key has been verified.
-
 ```bash
-./scripts/publish-sourceforge.sh 1.2.0 vlv lockapp-vlv
+./scripts/publish-sourceforge.sh <username>
 ```
 
-The script uses `ssh` and `scp`. It does not disable `StrictHostKeyChecking`.
+Checks the ZIP and uploads the folder. SourceForge asks for the password. The files can also be uploaded from the **Files** page of the project, in a folder with the name of the version.
 
-If SSH is not ready, leave the local folder prepared and publish later with the same command.
+Then, in **Files**, mark the ZIP as the default download for Mac, and check that the checksum of the downloaded file matches.
+
+Limits of the project page: 70 characters for the summary, 1000 for the description and 6 screenshots.

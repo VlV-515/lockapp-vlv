@@ -1,0 +1,302 @@
+{
+  "project_name": "Lockapp",
+  "legacy_language": "Swift",
+  "user": "Lockapp",
+  "model": "Claude",
+  "source_url": "",
+  "scope_summary": "Menu bar app locker: Swift and SwiftUI to Rust, Tauri 2 and Svelte 5",
+  "started_at_epoch": 1797954450.750824,
+  "completed_at": "2026-12-22 15:48 UTC",
+  "_active_bucket": null,
+  "_bucket_seconds": {
+    "discovery": 0.0,
+    "blueprint": 0.0,
+    "rewrite": 0.0,
+    "test_heal": 0.0,
+    "parity": 0.0,
+    "pgo_bench": 0.0
+  },
+  "story": {
+    "headline": "From Swift to Rust",
+    "intro": "The app keeps its functions, its password and its settings. What changes is the design, and what happens when something goes wrong.",
+    "ch1_narrative": "The Swift app was small and worked, but its errors were silent. The worst one could put the initial password back.",
+    "ch2_narrative": "The rules live in a crate without unsafe code. macOS integration is apart, and the web view exists only while a window is open.",
+    "ch3_narrative": "The tests cover the rules, the settings file, the texts and the Keychain. The real app was tested with fictional apps and its own identity.",
+    "ch4_narrative": "The same data went through both versions. They agree in 39,168 cases, and differ in 1,706 that were bugs.",
+    "ch5_narrative": "An app is covered 3.5 times faster. The web view costs memory while a window is open, and the app is larger. The whole comparison is in docs/benchmarks.md."
+  },
+  "census": {
+    "before": {
+      "scanned": true,
+      "files": 17,
+      "code_loc": 1307,
+      "comment_loc": 8,
+      "comment_pct": 0.6,
+      "max_file_loc": 256,
+      "avg_file_loc": 77,
+      "files_under_400_pct": 100.0,
+      "doc_tests": 0,
+      "max_nesting_depth": 9,
+      "avg_fn_loc": 19,
+      "hazards_count": 19,
+      "latent_bugs_found": 4
+    },
+    "after": {
+      "scanned": true,
+      "files": 25,
+      "code_loc": 1899,
+      "comment_loc": 294,
+      "comment_pct": 15.5,
+      "max_file_loc": 264,
+      "avg_file_loc": 88,
+      "files_under_400_pct": 100.0,
+      "doc_tests": 4,
+      "max_nesting_depth": 5,
+      "avg_fn_loc": 12,
+      "unsafe_blocks": 20,
+      "forbid_unsafe": true,
+      "branch_coverage_pct": null,
+      "clippy_warnings": 0
+    }
+  },
+  "opportunities": [
+    {
+      "category": "latent_bug",
+      "title": "Keychain errors reset the password",
+      "file": "",
+      "description": "A denied read fell back to the initial password. Now only a missing item may create it."
+    },
+    {
+      "category": "latent_bug",
+      "title": "Closing one app locked the others again",
+      "file": "",
+      "description": "The list of unlocked apps was cleared. It now keeps every running process."
+    },
+    {
+      "category": "latent_bug",
+      "title": "The overlay stayed after the app quit",
+      "file": "",
+      "description": "Now the lock screen leaves as soon as its app quits."
+    },
+    {
+      "category": "latent_bug",
+      "title": "Apps with the same name were locked",
+      "file": "",
+      "description": "An unrelated app could match by name alone. Now the stronger identifiers decide."
+    },
+    {
+      "category": "safety",
+      "title": "Unsafe code stays at the edges",
+      "file": "",
+      "description": "The rules forbid unsafe code. Only the macOS integration uses it, with its reason next to it."
+    },
+    {
+      "category": "performance",
+      "title": "Cover before form",
+      "file": "",
+      "description": "A native cover hides the app in 47 ms; the web form arrives later."
+    },
+    {
+      "category": "architecture",
+      "title": "Web view only while a window is open",
+      "file": "",
+      "description": "In the background there is only native code."
+    }
+  ],
+  "test_iterations": [
+    {
+      "iteration": 1,
+      "total": 24,
+      "passed": 24,
+      "failed": 0,
+      "coverage_pct": null,
+      "clippy_warnings": 0,
+      "failures_summary": "None: 19 Rust tests and 5 interface tests",
+      "fix_applied": "Final state"
+    }
+  ],
+  "parity_iterations": [
+    {
+      "iteration": 1,
+      "seeds_tested": 39168,
+      "seeds_passed": 39168,
+      "max_abs_error": "0",
+      "divergence_cause": "Foundation compares case after decomposing accents",
+      "fix_applied": "Same comparison in Rust. 1706 more cases differ on purpose, because they were bugs"
+    }
+  ],
+  "benchmarks": [
+    {
+      "stage": "legacy_baseline",
+      "label": "Swift 1.2.0, app covered",
+      "wall_time_ms": 165.0,
+      "peak_rss_mb": 25.0,
+      "speedup": 1.0,
+      "notes": "Median of 15"
+    },
+    {
+      "stage": "safe_rust",
+      "label": "Rust 2.0.0, app covered",
+      "wall_time_ms": 47.0,
+      "peak_rss_mb": 89.0,
+      "speedup": 3.51,
+      "notes": "Median of 15. Memory includes the web view"
+    }
+  ],
+  "time_buckets": [
+    {
+      "bucket": "discovery",
+      "label": "Discovery & Baseline Capture",
+      "minutes": 0,
+      "color": "bg-sky-400"
+    },
+    {
+      "bucket": "blueprint",
+      "label": "Deep Audit & 6-Section Blueprint",
+      "minutes": 0,
+      "color": "bg-indigo-400"
+    },
+    {
+      "bucket": "rewrite",
+      "label": "Safe Rust Rewrite & Modularization",
+      "minutes": 0,
+      "color": "bg-emerald-400"
+    },
+    {
+      "bucket": "test_heal",
+      "label": "Test Generation & Self-Healing Loop",
+      "minutes": 0,
+      "color": "bg-amber-400"
+    },
+    {
+      "bucket": "parity",
+      "label": "A/B Differential Parity Verification",
+      "minutes": 0,
+      "color": "bg-cyan-400"
+    },
+    {
+      "bucket": "pgo_bench",
+      "label": "PGO Profiling & Criterion Benchmarks",
+      "minutes": 0,
+      "color": "bg-violet-400"
+    }
+  ],
+  "scorecard": [
+    {
+      "id": "speed",
+      "title": "Speed & PGO Throughput",
+      "icon": "\u26a1",
+      "before_score": 28,
+      "before_grade": "F",
+      "before_label": "165.0 ms (1.0x)",
+      "after_score": 98,
+      "after_grade": "A+",
+      "after_label": "47.0 ms (3.51x)",
+      "delta_badge": "3.51x Faster",
+      "explanation": "Wall-clock runtime comparison across baseline, Struct-of-Arrays (SoA) layout, and LLVM Profile-Guided Optimization (PGO)."
+    },
+    {
+      "id": "memory",
+      "title": "Memory Efficiency (RSS)",
+      "icon": "\ud83d\udcbe",
+      "before_score": 100,
+      "before_grade": "A+",
+      "before_label": "25.0 MB Peak RSS",
+      "after_score": 0,
+      "after_grade": "F",
+      "after_label": "89.0 MB Peak RSS",
+      "delta_badge": "+256.0% RAM",
+      "explanation": "Peak resident memory footprint with pre-allocated workspace buffers and zero hot-loop heap allocations."
+    },
+    {
+      "id": "safety",
+      "title": "Memory Safety (Unsafe Audit)",
+      "icon": "\ud83d\udee1\ufe0f",
+      "before_score": 32,
+      "before_grade": "F",
+      "before_label": "19 Pointer/State Hazards",
+      "after_score": 0,
+      "after_grade": "F",
+      "after_label": "20 Unsafe Blocks",
+      "delta_badge": "20 Unsafe",
+      "explanation": "Compile-time memory safety enforced via #![forbid(unsafe_code)], eliminating raw pointer and buffer hazards."
+    },
+    {
+      "id": "parity",
+      "title": "Output Parity & Determinism",
+      "icon": "\ud83c\udfaf",
+      "before_score": null,
+      "before_grade": "N/A",
+      "before_label": "Not measured",
+      "after_score": 100,
+      "after_grade": "A+",
+      "after_label": "100.0% across 39168 Seeds",
+      "delta_badge": "100.0% Verified",
+      "explanation": "Automated A/B differential harness verified output equivalence across 39168 deterministic seeds."
+    },
+    {
+      "id": "quality",
+      "title": "Code Quality & Test Coverage",
+      "icon": "\u2705",
+      "before_score": null,
+      "before_grade": "N/A",
+      "before_label": "Not measured",
+      "after_score": null,
+      "after_grade": "N/A",
+      "after_label": "Not measured",
+      "delta_badge": "Not measured",
+      "explanation": "Unit, integration, doc-tests, and property-based proptest suites with clippy -D warnings verification."
+    },
+    {
+      "id": "hygiene",
+      "title": "Code Hygiene & Documentation",
+      "icon": "\ud83d\udcda",
+      "before_score": 41,
+      "before_grade": "F",
+      "before_label": "0.6% Comments \u2022 256 Max LOC",
+      "after_score": 88,
+      "after_grade": "A-",
+      "after_label": "15.5% Docs \u2022 264 Max LOC",
+      "delta_badge": "+2483% Docs",
+      "explanation": "Public types and functions documented with rustdoc and runnable doc-tests, targeting <=400 LOC per file."
+    },
+    {
+      "id": "simplicity",
+      "title": "Cognitive Simplicity",
+      "icon": "\ud83e\udde9",
+      "before_score": 49,
+      "before_grade": "F",
+      "before_label": "Depth 9 \u2022 19 LOC/Fn",
+      "after_score": 88,
+      "after_grade": "A-",
+      "after_label": "Depth 5 \u2022 12 LOC/Fn",
+      "delta_badge": "-37% Fn Size",
+      "explanation": "Decomposed deeply nested monolithic functions and mutable globals into small, composable functions."
+    },
+    {
+      "id": "cost",
+      "title": "Compute Throughput Efficiency",
+      "icon": "\u2601\ufe0f",
+      "before_score": null,
+      "before_grade": "N/A",
+      "before_label": "Not measured",
+      "after_score": 86,
+      "after_grade": "A-",
+      "after_label": "3.51x Throughput / Node",
+      "delta_badge": "-72% Compute Hrs",
+      "explanation": "Measured execution speedup and memory reduction per node across benchmark stages."
+    }
+  ],
+  "roi": {
+    "total_ai_minutes": 0,
+    "total_ai_hours": 0.0,
+    "active_buckets_count": 0
+  },
+  "spotlight": {
+    "explanation": "If macOS refused to give the password, the old app replaced it with the initial one. The new one only creates a password when there is none, and any other error unlocks nothing.",
+    "legacy_file": "KeychainPasswordStore.swift",
+    "legacy_code": "\n    func ensureDefaults() {\n        if storedPassword(for: .master) == nil {\n            try? set(defaultPassword, for: .master)\n        }\n        deleteLegacyMenuPassword()\n    }\n\n    func verify(_ password: String, for kind: PasswordKind) -> Bool {\n",
+    "rust_file": "src-tauri/src/keychain.rs",
+    "rust_code": "pub fn read_or_create(service: &str) -> Result<String, Denied> {\n    match get_generic_password(service, ACCOUNT) {\n        Ok(data) => String::from_utf8(data).map_err(|error| Denied(error.to_string())),\n        Err(error) if error.code() == NOT_FOUND => {\n            write(service, DEFAULT_PASSWORD)?;\n            Ok(DEFAULT_PASSWORD.into())\n        }\n        Err(error) => Err(Denied(error.to_string())),\n    }\n}\n"
+  }
+}

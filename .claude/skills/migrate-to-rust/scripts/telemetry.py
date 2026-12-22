@@ -9,6 +9,8 @@ Executive Scorecard from measured values, and renders a self-contained HTML
 infographic from references/infographic_template.html.
 """
 
+from __future__ import annotations
+
 import argparse
 import datetime
 import json
@@ -51,6 +53,7 @@ LEGACY_EXTS = {
     ".sh",
     ".bash",
     ".r",
+    ".swift",
 }
 RUST_EXTS = {".rs"}
 
