@@ -1,62 +1,48 @@
 #!/usr/bin/env bash
+# Builds a release version and leaves it signed in "dist/Lockapp vlv.app".
 set -euo pipefail
 
-APP_NAME="Lockapp vlv"
-DISPLAY_NAME="Lockapp vlv"
-VERSION="${1:-1.2.0}"
+APP_BUNDLE_NAME="Lockapp vlv"
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-APP_DIR="$ROOT_DIR/dist/$APP_NAME.app"
-CONTENTS_DIR="$APP_DIR/Contents"
-MACOS_DIR="$CONTENTS_DIR/MacOS"
-RESOURCES_DIR="$CONTENTS_DIR/Resources"
-APP_ICON="$ROOT_DIR/Resources/AppIcon.icns"
+BUILT_APP="$ROOT_DIR/target/release/bundle/macos/$APP_BUNDLE_NAME.app"
+APP_DIR="$ROOT_DIR/dist/$APP_BUNDLE_NAME.app"
+
+# rustup installs here; a shell opened before the install does not have it in PATH.
+if ! command -v cargo >/dev/null && [[ -f "$HOME/.cargo/env" ]]; then
+  source "$HOME/.cargo/env"
+fi
+if ! command -v cargo >/dev/null; then
+  echo "Rust is missing. Install it with rustup." >&2
+  exit 1
+fi
 
 cd "$ROOT_DIR"
-swift build -c release
+VERSION="$(node -p "require('./package.json').version")"
+CARGO_VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml)"
+if [[ "$VERSION" != "$CARGO_VERSION" ]]; then
+  echo "Versions differ: package.json has $VERSION, Cargo.toml has $CARGO_VERSION" >&2
+  exit 1
+fi
 
+[[ -d node_modules ]] || npm ci
+
+# Panic messages carry source paths. Keep the home folder of the builder out of the binary.
+export RUSTFLAGS="${RUSTFLAGS:-} --remap-path-prefix=$ROOT_DIR=/source --remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo"
+
+# Signing happens below, once, on the final copy.
+env -u APPLE_SIGNING_IDENTITY npm run tauri build -- --bundles app
+
+if grep -qaF "$HOME/" "$BUILT_APP/Contents/MacOS/"*; then
+  echo "The binary contains paths from $HOME" >&2
+  exit 1
+fi
+
+mkdir -p "$ROOT_DIR/dist"
 rm -rf "$APP_DIR"
-mkdir -p "$MACOS_DIR" "$RESOURCES_DIR"
-
-cp ".build/release/$APP_NAME" "$MACOS_DIR/$APP_NAME"
-cp "$APP_ICON" "$RESOURCES_DIR/AppIcon.icns"
-
-cat > "$CONTENTS_DIR/Info.plist" <<PLIST
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>CFBundleDevelopmentRegion</key>
-  <string>en</string>
-  <key>CFBundleExecutable</key>
-  <string>$APP_NAME</string>
-  <key>CFBundleIdentifier</key>
-  <string>dev.vlv.lockappvlv</string>
-  <key>CFBundleIconFile</key>
-  <string>AppIcon</string>
-  <key>CFBundleDisplayName</key>
-  <string>$DISPLAY_NAME</string>
-  <key>CFBundleInfoDictionaryVersion</key>
-  <string>6.0</string>
-  <key>CFBundleName</key>
-  <string>$DISPLAY_NAME</string>
-  <key>CFBundlePackageType</key>
-  <string>APPL</string>
-  <key>CFBundleShortVersionString</key>
-  <string>$VERSION</string>
-  <key>CFBundleVersion</key>
-  <string>$VERSION</string>
-  <key>LSMinimumSystemVersion</key>
-  <string>13.0</string>
-  <key>LSUIElement</key>
-  <true/>
-  <key>NSHumanReadableCopyright</key>
-  <string>Copyright 2026 VLV. Released under the MIT License.</string>
-</dict>
-</plist>
-PLIST
-
-chmod +x "$MACOS_DIR/$APP_NAME"
+ditto "$BUILT_APP" "$APP_DIR"
 codesign --force --deep --sign - "$APP_DIR"
-echo "Created $APP_DIR"
+codesign --verify --deep --strict "$APP_DIR"
+
+echo "Packaged $APP_DIR"
 echo "Version $VERSION"
 echo "Signature: ad-hoc only. No Developer ID. Not notarized."

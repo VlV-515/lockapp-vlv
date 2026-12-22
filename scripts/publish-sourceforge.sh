@@ -1,31 +1,24 @@
 #!/usr/bin/env bash
+# Uploads the prepared files. SourceForge asks for the password of the given user.
 set -euo pipefail
 
-VERSION="${1:-}"
-USERNAME="${2:-vlv}"
-PROJECT_NAME="${3:-lockapp-vlv}"
-if [[ -z "$VERSION" ]]; then
-  echo "Usage: ./scripts/publish-sourceforge.sh <version> [username] [project-name]" >&2
+USERNAME="${1:-}"
+PROJECT_NAME="${2:-lockapp-vlv}"
+if [[ -z "$USERNAME" ]]; then
+  echo "Usage: ./scripts/publish-sourceforge.sh <username> [project-name]" >&2
   exit 64
 fi
 
-PRODUCT_NAME="Lockapp vlv"
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SOURCEFORGE_DIR="$ROOT_DIR/dist/sourceforge/v$VERSION"
-ZIP_NAME="$PRODUCT_NAME-$VERSION-macos-unsigned.zip"
-REMOTE_HOST="frs.sourceforge.net"
-REMOTE_DIR="/home/frs/project/${PROJECT_NAME}/v${VERSION}"
+VERSION="$(node -p "require('$ROOT_DIR/package.json').version")"
+FOLDER="$ROOT_DIR/dist/sourceforge/v$VERSION"
 
-if [[ ! -d "$SOURCEFORGE_DIR" ]]; then
-  "$ROOT_DIR/scripts/prepare-sourceforge-release.sh" "$VERSION"
+if [[ ! -d "$FOLDER" ]]; then
+  "$ROOT_DIR/scripts/prepare-sourceforge-release.sh"
 fi
+(cd "$FOLDER" && shasum -a 256 -c ./*.sha256)
 
-if [[ ! -f "$SOURCEFORGE_DIR/$ZIP_NAME" || ! -f "$SOURCEFORGE_DIR/$ZIP_NAME.sha256" ]]; then
-  echo "Missing SourceForge release files in $SOURCEFORGE_DIR" >&2
-  exit 66
-fi
+# Copies the folder itself, so its name is the version.
+scp -r "$FOLDER" "$USERNAME@frs.sourceforge.net:/home/frs/project/$PROJECT_NAME/"
 
-ssh "${USERNAME}@${REMOTE_HOST}" "mkdir -p '$REMOTE_DIR'"
-scp "$SOURCEFORGE_DIR/$ZIP_NAME" "$SOURCEFORGE_DIR/$ZIP_NAME.sha256" "$SOURCEFORGE_DIR/README-v$VERSION.md" "${USERNAME}@${REMOTE_HOST}:$REMOTE_DIR/"
-
-echo "Uploaded SourceForge files to $REMOTE_DIR"
+echo "Uploaded v$VERSION to $PROJECT_NAME"
