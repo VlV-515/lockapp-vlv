@@ -13,11 +13,10 @@ use objc2_app_kit::{
 use objc2_foundation::{
     NSNotification, NSNotificationCenter, NSNotificationName, NSOperationQueue,
 };
-use tauri::{AppHandle, Manager};
+use tauri::AppHandle;
 
 use crate::applications::Process;
 use crate::lock_screen;
-use crate::model::Model;
 
 /// Listens until the app quits. Must run on the main thread.
 pub fn start(app: &AppHandle) {
@@ -40,8 +39,7 @@ pub fn start(app: &AppHandle) {
     let handle = app.clone();
     observe(&workspace, terminated, move |notice| {
         if let Some(process) = subject(notice) {
-            let step = handle.state::<Model>().terminated(process.pid);
-            crate::follow(&handle, step);
+            crate::terminated(&handle, process.pid);
         }
     });
     let handle = app.clone();

@@ -1,8 +1,8 @@
 //! The lock screen: a native cover on every display, and the password form over the main one.
 //!
 //! The covers appear at once and do not depend on the web view. If the form fails to load, the app
-//! stays covered and the shortcut to close it still works. Both take the keyboard without
-//! activating this app, so the protected one is still in front after unlocking.
+//! stays covered and the shortcut to close it still works. This app is active while it covers, so
+//! nothing typed reaches another one, and unlocking brings the protected app back to the front.
 
 use std::cell::{Cell, RefCell};
 use std::ptr::{self, NonNull};
@@ -13,9 +13,11 @@ use objc2::runtime::AnyObject;
 use objc2::{MainThreadMarker, MainThreadOnly, define_class, msg_send};
 use objc2_app_kit::{
     NSBackingStoreType, NSColor, NSEvent, NSEventMask, NSEventModifierFlags, NSPanel, NSScreen,
-    NSScreenSaverWindowLevel, NSWindowCollectionBehavior, NSWindowStyleMask,
+    NSScreenSaverWindowLevel, NSWindowAnimationBehavior, NSWindowCollectionBehavior,
+    NSWindowStyleMask,
 };
 use objc2_foundation::{NSRect, NSTimer};
+use objc2_quartz_core::CATransaction;
 use tauri::utils::config::Color;
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl};
 use tauri_nspanel::{ManagerExt, PanelBuilder, PanelLevel, StyleMask};
@@ -115,6 +117,8 @@ fn cover(app: &AppHandle, mtm: MainThreadMarker) {
     if let Some(first) = covers.first() {
         first.makeKeyWindow();
     }
+    // Without this macOS would draw them after the form is built, 0.2 s later.
+    CATransaction::flush();
     // The old ones go after the new ones, so nothing shows in between.
     COVERS.replace(covers).iter().for_each(|cover| cover.close());
 }
@@ -133,6 +137,7 @@ fn new_cover(mtm: MainThreadMarker, frame: NSRect) -> Retained<Cover> {
     };
     // SAFETY: `Retained` owns the panel, so AppKit must not release it on close.
     unsafe { cover.setReleasedWhenClosed(false) };
+    cover.setAnimationBehavior(NSWindowAnimationBehavior::None);
     cover.setHasShadow(false);
     cover.setHidesOnDeactivate(false);
     cover.setLevel(NSScreenSaverWindowLevel);
@@ -149,11 +154,12 @@ fn open_form(app: &AppHandle, mtm: MainThreadMarker) -> tauri::Result<()> {
         .style_mask(StyleMask::empty().borderless().nonactivating_panel())
         .hides_on_deactivate(false)
         .has_shadow(false)
-        .no_activate(true)
         .with_window(move |window| {
             window
                 .decorations(false)
+                .incognito(true)
                 .visible(false)
+                .focused(false)
                 .resizable(false)
                 .accept_first_mouse(true)
                 .theme(appearance::window_theme(theme))
@@ -164,15 +170,31 @@ fn open_form(app: &AppHandle, mtm: MainThreadMarker) -> tauri::Result<()> {
     if let Some(screen) = NSScreen::mainScreen(mtm) {
         panel.as_panel().setFrame_display(screen.frame(), true);
     }
-    panel.show_and_make_key();
+    focus(app);
     Ok(())
 }
 
-/// Takes the keyboard back.
+/// Shows a panel and gives the keyboard to its page.
+pub fn focus_page(app: &AppHandle, label: &str) -> bool {
+    let Ok(panel) = app.get_webview_panel(label) else { return false };
+    panel.show_and_make_key();
+    // The panel leaves the keyboard in the view that contains the page.
+    let page = panel.as_panel().contentView().and_then(|view| view.subviews().firstObject());
+    if let Some(page) = page {
+        panel.as_panel().makeFirstResponder(Some(&page));
+    }
+    true
+}
+
+/// Takes the keyboard back. Only the active app is sure to have it.
 pub fn focus(app: &AppHandle) {
-    if let Ok(panel) = app.get_webview_panel(LABEL) {
-        panel.show_and_make_key();
-    } else if let Some(cover) = COVERS.with_borrow(|covers| covers.first().cloned()) {
+    if let Some(mtm) = MainThreadMarker::new() {
+        applications::activate_self(mtm);
+    }
+    if focus_page(app, LABEL) {
+        return;
+    }
+    if let Some(cover) = COVERS.with_borrow(|covers| covers.first().cloned()) {
         cover.makeKeyWindow();
     }
 }
@@ -213,7 +235,7 @@ pub fn fit_displays(app: &AppHandle) {
         if let Some(screen) = NSScreen::screens(mtm).iter().next() {
             panel.as_panel().setFrame_display(screen.frame(), true);
         }
-        panel.show_and_make_key();
+        focus_page(app, LABEL);
     }
 }
 

@@ -5,8 +5,8 @@ use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::{AnyThread, MainThreadMarker};
 use objc2_app_kit::{
-    NSApplication, NSBitmapImageFileType, NSBitmapImageRep, NSImage, NSModalResponseOK,
-    NSOpenPanel, NSRunningApplication, NSWorkspace,
+    NSApplication, NSApplicationActivationOptions, NSBitmapImageFileType, NSBitmapImageRep,
+    NSImage, NSModalResponseOK, NSOpenPanel, NSRunningApplication, NSWorkspace,
 };
 use objc2_foundation::{NSArray, NSBundle, NSDictionary, NSPoint, NSRect, NSSize, NSString, NSURL};
 use objc2_uniform_type_identifiers::UTTypeApplicationBundle;
@@ -35,6 +35,14 @@ impl Process {
         u32::try_from(self.pid).is_ok_and(|pid| pid == std::process::id())
     }
 
+    /// Whether it is one of the processes that ask for the password of the Mac.
+    pub fn is_system_prompt(&self) -> bool {
+        matches!(
+            self.bundle_identifier.as_deref(),
+            Some("com.apple.SecurityAgent" | "com.apple.LocalAuthentication.UIAgent")
+        )
+    }
+
     pub fn running(&self) -> Running<'_> {
         Running {
             bundle_identifier: self.bundle_identifier.as_deref(),
@@ -48,6 +56,31 @@ impl Process {
 pub fn front() -> Option<Process> {
     let front = NSWorkspace::sharedWorkspace().frontmostApplication()?;
     Some(Process::new(&front)).filter(|process| !process.is_self())
+}
+
+/// Brings this app to the front.
+pub fn activate_self(mtm: MainThreadMarker) {
+    #[allow(deprecated)] // The replacement needs macOS 14.
+    NSApplication::sharedApplication(mtm).activateIgnoringOtherApps(true);
+}
+
+/// Brings another app to the front. Says whether it is still running.
+pub fn activate(pid: i32) -> bool {
+    NSRunningApplication::runningApplicationWithProcessIdentifier(pid)
+        .is_some_and(|app| app.activateWithOptions(NSApplicationActivationOptions::empty()))
+}
+
+/// Brings that app to the front, or Finder if it already quit.
+pub fn activate_or_finder(pid: Option<i32>) {
+    if pid.is_some_and(activate) {
+        return;
+    }
+    let finder = NSString::from_str("com.apple.finder");
+    if let Some(app) =
+        NSRunningApplication::runningApplicationsWithBundleIdentifier(&finder).firstObject()
+    {
+        app.activateWithOptions(NSApplicationActivationOptions::empty());
+    }
 }
 
 /// Asks an app to quit. It can refuse, for example to save changes.
@@ -84,8 +117,7 @@ pub fn pick(title: &str, mtm: MainThreadMarker) -> Vec<LockedApplication> {
     panel.setCanChooseDirectories(false);
     // SAFETY: a constant exported by the framework.
     panel.setAllowedContentTypes(&NSArray::from_slice(&[unsafe { UTTypeApplicationBundle }]));
-    #[allow(deprecated)] // The replacement needs macOS 14.
-    NSApplication::sharedApplication(mtm).activateIgnoringOtherApps(true);
+    activate_self(mtm);
     if panel.runModal() != NSModalResponseOK {
         return Vec::new();
     }

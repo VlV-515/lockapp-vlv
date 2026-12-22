@@ -143,7 +143,9 @@ impl Model {
 
     /// Makes macOS match the "start at login" preference.
     pub fn sync_login_item(&self) {
-        let mut inner = self.inner();
-        inner.login_error = login_item::set(inner.settings.launch_at_login).err();
+        // macOS takes a while to answer, so nothing else waits for it.
+        let wanted = self.settings().launch_at_login;
+        let error = login_item::set(wanted).err();
+        self.inner().login_error = error;
     }
 }

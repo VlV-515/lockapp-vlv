@@ -23,6 +23,7 @@ pub fn show(app: &AppHandle, pane: &str) -> tauri::Result<()> {
         .title(text(settings.language, Text::Settings))
         .inner_size(760.0, 600.0)
         .resizable(false)
+        .incognito(true)
         .maximizable(false)
         .center()
         .title_bar_style(TitleBarStyle::Overlay)

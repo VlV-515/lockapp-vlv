@@ -150,7 +150,11 @@ pub fn unlock_app(window: WebviewWindow, password: String) -> Answer {
     on_main(&window, move |app| {
         let model = app.state::<Model>();
         if answer == Answer::Right && model.covered() == covered {
+            let covered = model.covered();
             crate::follow(app, model.unlock());
+            if let Some(pid) = covered {
+                applications::activate(pid);
+            }
         } else if model.covered().is_some() {
             lock_screen::focus(app);
         }

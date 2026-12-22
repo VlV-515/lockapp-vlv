@@ -1,7 +1,8 @@
 //! The panel under the menu bar icon. It exists only while it is open.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::ptr::NonNull;
+use std::time::{Duration, Instant};
 
 use block2::RcBlock;
 use objc2::MainThreadMarker;
@@ -21,6 +22,8 @@ pub const LABEL: &str = "menu";
 const WIDTH: f64 = 340.0;
 const HEIGHT: f64 = 440.0;
 const GAP: f64 = 6.0;
+/// Longest time between both notices of one click.
+const SAME_CLICK: Duration = Duration::from_millis(250);
 
 mod class {
     tauri_nspanel::tauri_panel! {
@@ -37,12 +40,16 @@ use class::MenuPanel;
 
 thread_local! {
     static CLICKS: RefCell<Option<Retained<AnyObject>>> = const { RefCell::new(None) };
+    /// When the panel last closed because the user clicked elsewhere.
+    static DISMISSED: Cell<Option<Instant>> = const { Cell::new(None) };
 }
 
 /// Opens the panel, or closes it.
 pub fn toggle(app: &AppHandle) {
     if app.get_webview_panel(LABEL).is_ok() {
         close(app);
+    } else if DISMISSED.take().is_some_and(|time| time.elapsed() < SAME_CLICK) {
+        // A click on the icon is also a click outside, which already closed the panel.
     } else if let Err(error) = open(app) {
         eprintln!("menu: {error}");
     }
@@ -60,11 +67,12 @@ fn open(app: &AppHandle) -> tauri::Result<()> {
         )
         .hides_on_deactivate(false)
         .has_shadow(true)
-        .no_activate(true)
         .with_window(move |window| {
             window
                 .decorations(false)
+                .incognito(true)
                 .visible(false)
+                .focused(false)
                 .resizable(false)
                 .transparent(true)
                 .accept_first_mouse(true)
@@ -83,7 +91,7 @@ fn open(app: &AppHandle) -> tauri::Result<()> {
         });
     }
     close_on_outside_click(app);
-    panel.show_and_make_key();
+    focus(app);
     Ok(())
 }
 
@@ -102,8 +110,9 @@ fn place(icon: NSRect) -> Option<NSRect> {
 
 /// Closes the panel unless it waits for another window.
 fn dismiss(app: &AppHandle) {
-    if !app.state::<Model>().menu_busy() {
+    if !app.state::<Model>().menu_busy() && app.get_webview_panel(LABEL).is_ok() {
         close(app);
+        DISMISSED.set(Some(Instant::now()));
     }
 }
 
@@ -119,9 +128,7 @@ pub fn close(app: &AppHandle) {
 
 /// Takes the keyboard back after another window closed.
 pub fn focus(app: &AppHandle) {
-    if let Ok(panel) = app.get_webview_panel(LABEL) {
-        panel.show_and_make_key();
-    }
+    lock_screen::focus_page(app, LABEL);
 }
 
 /// A global monitor only sees clicks that go to other apps.
