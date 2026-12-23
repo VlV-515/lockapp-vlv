@@ -8,7 +8,7 @@
 ./scripts/prepare-sourceforge-release.sh
 ```
 
-Leaves the ZIP, its checksum and the release notes in `dist/sourceforge/v2.0.0/`.
+Leaves the ZIP, its checksum and the release notes in `dist/sourceforge/v2.1.0/`.
 
 ## Publish
 
