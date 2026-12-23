@@ -11,7 +11,7 @@ export const translate = (language: Language, key: TextKey): string => texts[lan
 export const palette = (theme: Theme, systemIsLight: boolean): 'dark' | 'light' =>
   theme === 'system' ? (systemIsLight ? 'light' : 'dark') : theme;
 
-export const PANES = ['general', 'security', 'about'] as const;
+export const PANES = ['general', 'security', 'backup', 'about'] as const;
 export type Pane = (typeof PANES)[number];
 export type View = 'menu' | 'lock' | 'preferences';
 

@@ -2,7 +2,7 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { asPane, asView, palette, translate, type Pane, type TextKey } from './logic';
-import type { Answer, Language, LinkName, MenuBarIcon, State, Theme } from './types';
+import type { Answer, Language, LinkName, MenuBarIcon, Preview, State, Theme } from './types';
 
 export const view = asView(location.hash);
 
@@ -51,6 +51,12 @@ export const actions = {
   /** These two answer with the reason of the failure, or nothing. */
   savePassword: (password: string, confirmation: string) => reason(run('save_password', { password, confirmation })),
   resetPassword: () => reason(run('reset_password')),
+  /** These answer with a value, which is empty if the user cancels, or with the problem. */
+  exportBackup: () => answer<string>(run('export_backup')),
+  chooseBackup: () => answer<string>(run('choose_backup')),
+  openBackup: (password: string) => answer<Preview>(run('open_backup', { password })),
+  cancelBackup: () => call('cancel_backup'),
+  restoreBackup: () => reason(run('restore_backup')),
   open: (link: LinkName) => call('open_link', { link }),
   quit: () => call('quit'),
 };
@@ -59,6 +65,12 @@ const reason = (result: Promise<unknown>): Promise<string> =>
   result.then(
     () => '',
     (error) => String(error),
+  );
+
+const answer = <T>(result: Promise<unknown>): Promise<{ value: T | null; problem: string }> =>
+  result.then(
+    (value) => ({ value: value as T | null, problem: '' }),
+    (error) => ({ value: null, problem: String(error) }),
   );
 
 /** Connects the window. */

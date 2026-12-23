@@ -14,6 +14,17 @@ export interface Application {
   icon: string | null;
 }
 
+/** What importing a backup would do. Mirrors `Preview` in `src-tauri/src/commands.rs`. */
+export interface Preview {
+  applications: (Application & { installed: boolean })[];
+  removed: string[];
+  before: Values;
+  after: Values;
+  passwordChanges: boolean;
+}
+
+export type Values = Pick<State, 'language' | 'theme' | 'locking' | 'launchAtLogin' | 'menuBarIcon'>;
+
 export interface State {
   language: Language;
   theme: Theme;

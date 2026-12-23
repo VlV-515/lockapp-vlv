@@ -6,12 +6,14 @@
 #![warn(missing_docs)]
 
 mod application;
+mod backup;
 mod guard;
 mod localization;
 mod password;
 mod settings;
 
 pub use application::{LockedApplication, Running, decode_applications, encode_applications};
+pub use backup::{Backup, BackupError, create_backup};
 pub use guard::{Guard, Pid, Step};
 pub use localization::{Language, Text, text, texts_json};
 pub use password::{DEFAULT_PASSWORD, PasswordError, check_new_password};

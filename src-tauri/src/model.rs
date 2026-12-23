@@ -2,7 +2,7 @@
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use lockapp_core::{DEFAULT_PASSWORD, Guard, Pid, Settings, Step};
+use lockapp_core::{Backup, DEFAULT_PASSWORD, Guard, Pid, Settings, Step};
 
 use crate::applications::Process;
 use crate::keychain::{self, Denied};
@@ -23,6 +23,10 @@ struct Inner {
     menu_unlocked: bool,
     menu_busy: bool,
     login_error: Option<String>,
+    /// The backup the user chose, until its password is typed.
+    backup: Option<Backup>,
+    /// What it contains and its password, until the user accepts.
+    opened: Option<(Settings, String)>,
 }
 
 impl Model {
@@ -37,6 +41,8 @@ impl Model {
                 menu_unlocked: false,
                 menu_busy: false,
                 login_error: None,
+                backup: None,
+                opened: None,
             }),
         }
     }
@@ -66,7 +72,8 @@ impl Model {
         keychain::remove_old(&self.service);
     }
 
-    fn password(&self) -> Result<String, Denied> {
+    /// The stored password. Blocks if macOS still has to ask for it.
+    pub fn password(&self) -> Result<String, Denied> {
         if let Some(password) = self.inner().password.clone() {
             return Ok(password);
         }
@@ -90,6 +97,28 @@ impl Model {
     /// Goes back to the initial password.
     pub fn reset_password(&self) -> Result<(), Denied> {
         self.set_password(DEFAULT_PASSWORD)
+    }
+
+    /// The backup waiting for its password.
+    pub fn backup(&self) -> Option<Backup> {
+        self.inner().backup.clone()
+    }
+
+    /// See [`Self::backup`].
+    pub fn set_backup(&self, backup: Option<Backup>) {
+        let mut inner = self.inner();
+        inner.backup = backup;
+        inner.opened = None;
+    }
+
+    /// The contents the user is reviewing.
+    pub fn opened(&self) -> Option<(Settings, String)> {
+        self.inner().opened.clone()
+    }
+
+    /// See [`Self::opened`].
+    pub fn set_opened(&self, settings: Settings, password: String) {
+        self.inner().opened = Some((settings, password));
     }
 
     /// An app came to the front.

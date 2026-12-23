@@ -9,6 +9,7 @@
 
 mod appearance;
 mod applications;
+mod backup;
 mod commands;
 mod keychain;
 mod links;
@@ -51,6 +52,11 @@ pub fn run() {
             commands::set_menu_bar_icon,
             commands::save_password,
             commands::reset_password,
+            commands::export_backup,
+            commands::choose_backup,
+            commands::open_backup,
+            commands::cancel_backup,
+            commands::restore_backup,
             commands::open_link,
             commands::quit,
         ])

@@ -1,15 +1,16 @@
 <script lang="ts">
-  import { Info, KeyRound, SlidersHorizontal } from '@lucide/svelte';
+  import { Archive, Info, KeyRound, SlidersHorizontal } from '@lucide/svelte';
   import { app, t } from '../lib/app.svelte';
   import { nextTab, PANES, type Pane } from '../lib/logic';
   import type { State } from '../lib/types';
   import About from './About.svelte';
+  import Backup from './Backup.svelte';
   import General from './General.svelte';
   import Security from './Security.svelte';
 
   const { state: current }: { state: State } = $props();
-  const ICONS = { general: SlidersHorizontal, security: KeyRound, about: Info };
-  const VIEWS = { general: General, security: Security, about: About };
+  const ICONS = { general: SlidersHorizontal, security: KeyRound, backup: Archive, about: Info };
+  const VIEWS = { general: General, security: Security, backup: Backup, about: About };
   const View = $derived(VIEWS[app.pane]);
   let tabs = $state<HTMLElement>()!;
 

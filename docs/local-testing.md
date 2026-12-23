@@ -24,6 +24,7 @@ Quit the installed copy first, or both will cover the screen.
 - An app that quits by itself removes the lock screen.
 - Two protected apps: closing one leaves the other unlocked.
 - Connect a display while the lock screen is open.
+- Backup: export, change everything, import with a wrong and the right password. The review lists the changes, and marks an app that is not installed; cancelling it changes nothing. Cancel the file panel too.
 - Settings: both languages, the three themes, the six icons, the password, launch at login.
 
 To review only the interface, run `npm run dev` and open `/#menu`, `/#lock` or `/#general`. The answers are fictional and the password is `demo`.

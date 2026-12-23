@@ -105,6 +105,25 @@ pub fn describe(url: &NSURL) -> Option<LockedApplication> {
     Some(LockedApplication::new(name, identifier, path))
 }
 
+/// Where a listed app is on this Mac: its stored location, or another one with the same identifier.
+pub fn locate(application: &LockedApplication) -> Option<String> {
+    let identifier = application.bundle_identifier.as_deref();
+    let stored = application.path.as_deref().filter(|path| {
+        let found = NSBundle::bundleWithPath(&NSString::from_str(path));
+        // Another app can be in the same place.
+        found.is_some_and(|bundle| {
+            identifier.is_none()
+                || bundle.bundleIdentifier().map(|s| s.to_string()).as_deref() == identifier
+        })
+    });
+    if let Some(path) = stored {
+        return Some(path.to_owned());
+    }
+    let url = NSWorkspace::sharedWorkspace()
+        .URLForApplicationWithBundleIdentifier(&NSString::from_str(identifier?))?;
+    Some(url.path()?.to_string())
+}
+
 /// Lets the user choose apps, starting in the Applications folder.
 pub fn pick(title: &str, mtm: MainThreadMarker) -> Vec<LockedApplication> {
     let panel = NSOpenPanel::openPanel(mtm);
@@ -145,4 +164,22 @@ fn png(image: &NSImage, size: f64) -> Option<Vec<u8>> {
     let data =
         unsafe { bitmap.representationUsingType_properties(NSBitmapImageFileType::PNG, &options) }?;
     Some(data.to_vec())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn finds_installed_apps_even_if_they_moved() {
+        let finder = "/System/Library/CoreServices/Finder.app";
+        let app = |bundle: Option<&str>, path: &str| {
+            locate(&LockedApplication::new("App".into(), bundle.map(Into::into), path.into()))
+        };
+        assert_eq!(app(Some("com.apple.finder"), finder).as_deref(), Some(finder));
+        assert_eq!(app(Some("com.apple.finder"), "/moved/Finder.app").as_deref(), Some(finder));
+        assert_eq!(app(None, finder).as_deref(), Some(finder));
+        assert_eq!(app(Some("dev.vlv.not-installed"), finder), None);
+        assert_eq!(app(None, "/missing/App.app"), None);
+    }
 }

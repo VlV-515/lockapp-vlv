@@ -100,6 +100,42 @@ fn the_interface_has_the_current_texts() {
     );
 }
 
+#[test]
+fn a_backup_brings_everything_back_only_with_its_password() {
+    let settings = Settings {
+        locking: false,
+        launch_at_login: true,
+        language: Language::SpanishMexico,
+        menu_bar_icon: MenuBarIcon::Gear,
+        theme: Theme::Light,
+        applications: vec![entry(Some("com.a.notes"), "/Applications/Notas ñ.app", "Notas ñ")],
+    };
+    let file = create_backup(&settings, "contraseña ñ 1").unwrap();
+    // Neither the list nor the password can be read in the file.
+    for secret in ["com.a.notes", "contraseña ñ 1"] {
+        assert!(!file.windows(secret.len()).any(|w| w == secret.as_bytes()));
+    }
+    let backup = Backup::read(&file).unwrap();
+    assert_eq!(backup.open("contraseña ñ 1"), Ok(settings.clone()));
+    assert_eq!(backup.open("other"), Err(BackupError::Password));
+    assert_ne!(create_backup(&settings, "contraseña ñ 1").unwrap(), file);
+}
+
+#[test]
+fn other_files_are_not_backups() {
+    let file = create_backup(&Settings::default(), "a").unwrap();
+    for bad in [&b""[..], b"not a backup", &file[..30]] {
+        assert_eq!(Backup::read(bad).unwrap_err(), BackupError::Invalid);
+    }
+    // Cut or changed after the header, it does not open.
+    let cut = Backup::read(&file[..file.len() - 1]).unwrap();
+    assert_eq!(cut.open("a"), Err(BackupError::Password));
+    // The header of another version.
+    let mut newer = file.clone();
+    newer[11] = b'2';
+    assert_eq!(Backup::read(&newer).unwrap_err(), BackupError::Invalid);
+}
+
 proptest! {
     /// Whatever happens, a protected app that is not unlocked ends up covered.
     #[test]

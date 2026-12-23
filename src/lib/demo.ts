@@ -2,7 +2,7 @@
  *
  *  Open `/#menu`, `/#lock` or `/#general`. The password is "demo".
  */
-import type { Language, MenuBarIcon, State, Theme } from './types';
+import type { Language, MenuBarIcon, Preview, State, Theme } from './types';
 
 const icon = (color: string): string =>
   btoa(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="6" y="6" width="52" height="52" rx="13" fill="${color}"/></svg>`);
@@ -26,6 +26,8 @@ const state: State = {
   version: '0.0.0',
 };
 
+const restored = { theme: 'dark', launchAtLogin: true, menuBarIcon: 'folder' } as const;
+
 const commands: Record<string, (args: never) => unknown> = {
   unlock_menu: ({ password }: { password: string }) => {
     if (password !== 'demo') return 'wrong';
@@ -48,6 +50,21 @@ const commands: Record<string, (args: never) => unknown> = {
   save_password: ({ password, confirmation }: { password: string; confirmation: string }) => {
     if (!password || password !== confirmation) throw 'Passwords do not match';
   },
+  export_backup: () => 'Lockapp vlv backup.lockappvlv',
+  choose_backup: () => 'Lockapp vlv backup.lockappvlv',
+  open_backup: ({ password }: { password: string }): Preview => {
+    if (password !== 'demo') throw 'Wrong password';
+    const { language, theme, locking, launchAtLogin, menuBarIcon } = state;
+    const before = { language, theme, locking, launchAtLogin, menuBarIcon };
+    return {
+      applications: applications.map((application, index) => ({ ...application, installed: index !== 1 })),
+      removed: ['Sketches'],
+      before,
+      after: { ...before, ...restored },
+      passwordChanges: true,
+    };
+  },
+  restore_backup: () => void Object.assign(state, restored),
 };
 
 let notify: (state: State) => void = () => {};

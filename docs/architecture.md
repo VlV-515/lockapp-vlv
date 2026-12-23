@@ -12,6 +12,7 @@ The interface is three small screens whose design matters, and CSS gives full co
 
 - `application.rs`: the protected list, its stored format and how a running app is matched.
 - `guard.rs`: which app is covered and which ones are unlocked.
+- `backup.rs`: the encrypted file of the backups.
 - `password.rs`, `settings.rs`, `localization.rs`: validation, defaults and texts.
 
 `src-tauri`, macOS integration:
@@ -22,6 +23,7 @@ The interface is three small screens whose design matters, and CSS gives full co
 - `menu_panel.rs`, `preferences.rs`, `tray.rs`: panel, settings window and menu bar icon.
 - `keychain.rs`, `store.rs`, `model.rs`: password, preferences and shared state.
 - `commands.rs`: what the interface can ask for. It checks access here, not in the page.
+- `backup.rs`: writes backups in Downloads and lets the user choose one.
 - `applications.rs`, `login_item.rs`, `links.rs`, `appearance.rs`, `main_loop.rs`: helpers.
 
 `src`: `lib/app.svelte.ts` holds the state sent by Rust, `lib/logic.ts` the rules without a screen, and `lib/demo.ts` fictional answers for the browser.
@@ -43,6 +45,12 @@ The app does not inject into, modify, or sandbox other apps. It is a visual gate
 The Keychain item is the one of the Swift versions: the bundle identifier as service and `master` as account. Only a missing item creates the default password. If macOS denies access, nothing is unlocked and the screen says so.
 
 macOS ties that access to the signature of the app. Ad-hoc signatures change with every version, so macOS can ask again after an update.
+
+## Backups
+
+**Settings > Backup** saves `Lockapp vlv backup.lockappvlv` in Downloads, without replacing earlier ones: a header with the format version, a salt, a nonce and the settings as JSON, encrypted with XChaCha20-Poly1305. The key comes from the master password through Argon2id (64 MiB, 3 passes).
+
+The password is not in the file. To import, the user types the one they had when exporting; if it opens the backup, a review shows what would change: the apps and whether they are installed, the ones that would lose protection, the settings and the password. Nothing changes until the user accepts, and then that password becomes the master password again. It is stored before the settings change, so if the Keychain refuses, nothing is replaced. Importing replaces the whole list, it does not merge. Apps that moved get their location on this Mac; the ones that are not installed stay on the list. Without the password the backup cannot be recovered.
 
 ## Memory
 

@@ -3,7 +3,12 @@
 //! The list and every change need the menu to be unlocked, or the settings window, which only
 //! opens from it. The check is here and not in the page.
 
-use lockapp_core::{Language, MenuBarIcon, Settings, Text, Theme, check_new_password, text};
+use std::sync::mpsc;
+
+use lockapp_core::{
+    Backup, BackupError, Language, LockedApplication, MenuBarIcon, Running, Settings, Text, Theme,
+    check_new_password, create_backup, text,
+};
 use objc2::MainThreadMarker;
 use objc2_foundation::{NSData, NSDataBase64EncodingOptions};
 use serde::Serialize;
@@ -14,7 +19,7 @@ use crate::links::Link;
 use crate::login_item::{self, LoginItem};
 use crate::main_loop::later;
 use crate::model::Model;
-use crate::{applications, lock_screen, menu_panel, preferences, tray};
+use crate::{applications, backup, lock_screen, menu_panel, preferences, tray};
 
 /// Everything the interface shows. Mirrored in `src/lib/types.ts`.
 #[derive(Clone, Debug, Serialize)]
@@ -43,6 +48,90 @@ struct Application {
     icon: Option<String>,
 }
 
+/// What importing the open backup would do. Mirrored in `src/lib/types.ts`.
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Preview {
+    applications: Vec<Found>,
+    /// Names on the current list that the backup does not have.
+    removed: Vec<String>,
+    before: Values,
+    after: Values,
+    password_changes: bool,
+}
+
+#[derive(Clone, Debug, Serialize)]
+struct Found {
+    #[serde(flatten)]
+    application: Application,
+    installed: bool,
+}
+
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Values {
+    language: &'static str,
+    theme: &'static str,
+    locking: bool,
+    launch_at_login: bool,
+    menu_bar_icon: &'static str,
+}
+
+impl From<&Settings> for Values {
+    fn from(settings: &Settings) -> Self {
+        Self {
+            language: settings.language.raw_value(),
+            theme: settings.theme.raw_value(),
+            locking: settings.locking,
+            launch_at_login: settings.launch_at_login,
+            menu_bar_icon: settings.menu_bar_icon.raw_value(),
+        }
+    }
+}
+
+/// Compares the settings of a backup with the current ones, and corrects the location of the apps
+/// that are in another place on this Mac.
+fn preview(current: &Settings, backup: &mut Settings, password_changes: bool) -> Preview {
+    let applications = backup.applications.iter_mut().map(|a| {
+        let place = applications::locate(a);
+        let installed = place.is_some();
+        if installed {
+            a.path = place;
+        }
+        Found { application: describe(a.clone()), installed }
+    });
+    Preview {
+        applications: applications.collect(),
+        removed: dropped(current, backup),
+        before: current.into(),
+        after: (&*backup).into(),
+        password_changes,
+    }
+}
+
+/// Names of the current apps that the backup would leave without protection.
+fn dropped(current: &Settings, backup: &Settings) -> Vec<String> {
+    let kept = |app: &LockedApplication| {
+        let running = Running {
+            bundle_identifier: app.bundle_identifier.as_deref(),
+            name: Some(&app.display_name),
+            path: app.path.as_deref(),
+        };
+        backup.applications.iter().any(|a| a.matches(&running))
+    };
+    let gone = current.applications.iter().filter(|a| !kept(a));
+    gone.map(|a| a.display_name.clone()).collect()
+}
+
+fn describe(application: LockedApplication) -> Application {
+    Application {
+        id: application.id.to_string(),
+        icon: applications::icon(application.path.as_deref()).map(|png| base64(&png)),
+        name: application.display_name,
+        bundle: application.bundle_identifier,
+    }
+}
+
 /// Result of typing a password.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -67,15 +156,7 @@ fn snapshot(app: &AppHandle) -> State {
         launch_at_login: settings.launch_at_login,
         menu_bar_icon: settings.menu_bar_icon.raw_value(),
         unlocked,
-        applications: listed
-            .into_iter()
-            .map(|a| Application {
-                id: a.id.to_string(),
-                icon: applications::icon(a.path.as_deref()).map(|png| base64(&png)),
-                name: a.display_name,
-                bundle: a.bundle_identifier,
-            })
-            .collect(),
+        applications: listed.into_iter().map(describe).collect(),
         login_item: if settings_open { login_item::status() } else { LoginItem::Off },
         login_error: model.login_error(),
         version: app.package_info().version.to_string(),
@@ -279,6 +360,107 @@ pub fn reset_password(window: WebviewWindow) -> Result<(), String> {
     window.state::<Model>().reset_password().map_err(|error| error.0)
 }
 
+fn explain(model: &Model, error: BackupError) -> String {
+    text(model.settings().language, error.text()).to_owned()
+}
+
+/// Saves a backup in Downloads and answers with its name. Asynchronous, because of the Keychain
+/// and because macOS may ask the user about the folder.
+#[tauri::command(async)]
+pub fn export_backup(window: WebviewWindow) -> Result<String, String> {
+    require_access(&window)?;
+    let model = window.state::<Model>();
+    let password = model.password().map_err(|error| error.0)?;
+    let data =
+        create_backup(&model.settings(), &password).map_err(|error| explain(&model, error))?;
+    let folder = window.path().download_dir().map_err(|error| error.to_string())?;
+    backup::save(&folder, &data).map_err(|error| error.to_string())
+}
+
+/// Lets the user choose a backup and answers with its name, or nothing if they cancel.
+#[tauri::command(async)]
+pub fn choose_backup(window: WebviewWindow) -> Result<Option<String>, String> {
+    require_access(&window)?;
+    let model = window.state::<Model>();
+    model.set_backup(None);
+    let title = text(model.settings().language, Text::ImportBackup);
+    let folder = window.path().download_dir().ok();
+    let (sender, receiver) = mpsc::channel();
+    let settings = window.clone();
+    on_main(&window, move |_| {
+        // The file panel runs its own loop, as in `add_applications`.
+        later(move || {
+            let chosen =
+                MainThreadMarker::new().and_then(|mtm| backup::pick(title, folder.as_deref(), mtm));
+            // The password is typed next.
+            if let Err(error) = settings.set_focus() {
+                eprintln!("settings: {error}");
+            }
+            // Nobody waits if the window is gone.
+            let _ = sender.send(chosen);
+        });
+    });
+    // Without an answer nothing was chosen.
+    let Some(path) = receiver.recv().ok().flatten() else { return Ok(None) };
+    let data = backup::load(&path).map_err(|error| error.to_string())?;
+    model.set_backup(Some(Backup::read(&data).map_err(|error| explain(&model, error))?));
+    Ok(path.file_name().map(|name| name.to_string_lossy().into_owned()))
+}
+
+/// Opens the chosen backup and answers with what importing it would do. Nothing changes yet.
+#[tauri::command(async)]
+pub fn open_backup(window: WebviewWindow, password: String) -> Result<Preview, String> {
+    require_access(&window)?;
+    let model = window.state::<Model>();
+    let mut settings = model
+        .backup()
+        .ok_or(BackupError::Invalid)
+        .and_then(|backup| backup.open(&password))
+        .map_err(|error| explain(&model, error))?;
+    let password_changes = !model.verify(&password).map_err(|error| error.0)?;
+    let (sender, receiver) = mpsc::channel();
+    on_main(&window, move |app| {
+        let model = app.state::<Model>();
+        let preview = preview(&model.settings(), &mut settings, password_changes);
+        model.set_opened(settings, password);
+        // Nobody waits if the window is gone.
+        let _ = sender.send(preview);
+    });
+    receiver.recv().map_err(|error| error.to_string())
+}
+
+/// Forgets the chosen backup.
+#[tauri::command]
+pub fn cancel_backup(window: WebviewWindow) -> Result<(), String> {
+    require_access(&window)?;
+    window.state::<Model>().set_backup(None);
+    Ok(())
+}
+
+/// Replaces everything with the backup that `open_backup` showed. Its password becomes the master
+/// password.
+#[tauri::command(async)]
+pub fn restore_backup(window: WebviewWindow) -> Result<(), String> {
+    require_access(&window)?;
+    let model = window.state::<Model>();
+    let (settings, password) =
+        model.opened().ok_or_else(|| explain(&model, BackupError::Invalid))?;
+    // First what can fail: if macOS refuses, nothing changes.
+    model.set_password(&password).map_err(|error| error.0)?;
+    model.update(|s| *s = settings);
+    model.set_backup(None);
+    model.sync_login_item();
+    on_main(&window, |app| {
+        preferences::update(app);
+        if let Err(error) = tray::update(app) {
+            eprintln!("menu bar: {error}");
+        }
+        emit_state(app);
+        crate::check_front(app);
+    });
+    Ok(())
+}
+
 #[tauri::command]
 pub fn open_link(window: WebviewWindow, link: Link) -> Result<(), String> {
     require_access(&window)?;
@@ -291,4 +473,35 @@ pub fn quit(window: WebviewWindow) -> Result<(), String> {
     require_access(&window)?;
     window.app_handle().exit(0);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_preview_says_what_is_missing_and_what_is_lost() {
+        let app = |name: &str, bundle: &str, path: &str| {
+            LockedApplication::new(name.into(), Some(bundle.into()), path.into())
+        };
+        let finder = app("Finder", "com.apple.finder", "/old/Finder.app");
+        let current = Settings {
+            applications: vec![finder.clone(), app("Diary", "com.example.diary", "/a/Diary.app")],
+            ..Settings::default()
+        };
+        let mut backup = Settings {
+            theme: Theme::Light,
+            applications: vec![finder, app("Ledger", "com.example.ledger", "/a/Ledger.app")],
+            ..Settings::default()
+        };
+        let preview = preview(&current, &mut backup, true);
+        let installed: Vec<_> = preview.applications.iter().map(|a| a.installed).collect();
+        assert_eq!(installed, [true, false]);
+        assert_eq!(preview.removed, ["Diary"]);
+        assert_eq!((preview.before.theme, preview.after.theme), ("system", "light"));
+        let place = backup.applications[0].path.as_deref();
+        assert_eq!(place, Some("/System/Library/CoreServices/Finder.app"));
+        // Not installed: it keeps its place, to protect it later.
+        assert_eq!(backup.applications[1].path.as_deref(), Some("/a/Ledger.app"));
+    }
 }

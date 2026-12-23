@@ -101,6 +101,32 @@ texts! {
     LoginApproval: "Allow it in System Settings, under Login Items.", "Permítelo en Ajustes del Sistema, en Ítems de inicio.";
     PasswordHint: "It opens the menu and every protected app. It is stored in your Keychain.", "Abre el menú y todas las apps protegidas. Se guarda en tu Llavero.";
     ResetHint: "Goes back to the initial password, vlv.", "Vuelve a la contraseña inicial, vlv.";
+    Backup: "Backup", "Respaldo";
+    ExportBackup: "Export Backup", "Exportar respaldo";
+    ExportHint: "Saves your settings and protected apps as one file in Downloads, encrypted with your master password. Without that password it cannot be opened.", "Guarda tu configuración y tus apps protegidas en un solo archivo en Descargas, cifrado con tu contraseña maestra. Sin esa contraseña no se puede abrir.";
+    BackupSaved: "Saved in Downloads:", "Guardado en Descargas:";
+    BackupFailed: "The backup could not be processed", "No se pudo procesar el respaldo";
+    ImportBackup: "Import Backup", "Importar respaldo";
+    ImportHint: "Replaces the settings, the protected apps and the master password of this Mac with those of the backup.", "Reemplaza la configuración, las apps protegidas y la contraseña maestra de esta Mac con las del respaldo.";
+    BackupPassword: "Master password you had when you exported it", "Contraseña maestra que tenías al exportarlo";
+    BackupInvalid: "This file is not a Lockapp vlv backup", "Este archivo no es un respaldo de Lockapp vlv";
+    BackupRestored: "Backup restored", "Respaldo restaurado";
+    Continue: "Continue", "Continuar";
+    ReviewBackup: "Review before importing", "Revisa antes de importar";
+    ReviewHint: "Nothing has changed yet. If you accept, this replaces what this Mac has now.", "Todavía no cambia nada. Si aceptas, esto reemplaza lo que esta Mac tiene ahora.";
+    Installed: "Installed", "Instalada";
+    NotInstalled: "Not installed", "No instalada";
+    NotInstalledHint: "Apps that are not installed stay on the list and will be protected when you install them.", "Las apps no instaladas se quedan en la lista y se protegerán cuando las instales.";
+    NoBackupApps: "The backup has no protected apps.", "El respaldo no tiene apps protegidas.";
+    RemovedApps: "No longer protected", "Dejarán de estar protegidas";
+    RemovedAppsHint: "They are on the list of this Mac, but not in the backup.", "Están en la lista de esta Mac, pero no en el respaldo.";
+    CurrentValue: "Now:", "Ahora:";
+    On: "On", "Sí";
+    Off: "Off", "No";
+    PasswordChanges: "Changes to the one you just typed", "Cambia a la que acabas de escribir";
+    PasswordStays: "Stays the same", "Sigue igual";
+    AcceptImport: "Accept and Import", "Aceptar e importar";
+    Cancel: "Cancel", "Cancelar";
 }
 
 impl Text {
