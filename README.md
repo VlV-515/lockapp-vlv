@@ -40,6 +40,10 @@ Free, open source, and local.
   <img src="docs/assets/readme/settings-dark.png" width="49%" alt="General settings, dark theme">
   <img src="docs/assets/readme/settings-light.png" width="49%" alt="General settings, light theme">
 </p>
+<p align="center">
+  <img src="docs/assets/readme/backup-review-dark.png" width="49%" alt="Review before importing a backup: which apps are installed and which ones lose protection, dark theme">
+  <img src="docs/assets/readme/backup-light.png" width="49%" alt="Backup settings, to export and import, light theme">
+</p>
 
 ## Install
 
