@@ -12,9 +12,7 @@
 
 <main>
   {#if !state.unlocked}
-    <div class="center">
-      <PasswordForm title="Lockapp vlv" hint={t('panelHint')} submit={t('enter')} size={84} />
-    </div>
+    <div class="locked"><PasswordForm /></div>
   {:else}
     <header>
       <Mark size={22} />
@@ -59,6 +57,8 @@
 
 <style>
   main { display: flex; flex-direction: column; height: 100%; overflow: hidden; background: var(--bg); border: 1px solid var(--line); border-radius: 14px; }
+  /* The window is only this tall while it is locked: `src-tauri/src/menu_panel.rs`. */
+  .locked { padding: 9px; }
   .center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; }
   header { display: flex; align-items: center; gap: 10px; padding: 13px 12px 11px 16px; border-bottom: 1px solid var(--line); }
   h1 { flex: 1; font-size: 14px; font-weight: 650; }

@@ -14,8 +14,6 @@
   --added: #7fd962;
   --modified: #73b8ff;
   --danger: #f26d78;
-  --key: #1c2230;
-  --key-edge: #05070b;
 }
 :root[data-theme='light'] {
   color-scheme: light;
@@ -31,8 +29,6 @@
   --added: #3b7518;
   --modified: #2768ab;
   --danger: #bd3247;
-  --key: #ffffff;
-  --key-edge: #c3c9cf;
 }
 
 * { box-sizing: border-box; min-width: 0; }

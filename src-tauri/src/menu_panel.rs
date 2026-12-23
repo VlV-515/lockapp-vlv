@@ -13,6 +13,7 @@ use objc2_foundation::{NSPoint, NSRect, NSSize};
 use tauri::{AppHandle, Manager, WebviewUrl, WindowEvent};
 use tauri_nspanel::{CollectionBehavior, ManagerExt, PanelBuilder, PanelLevel, StyleMask};
 
+use crate::commands::Answer;
 use crate::main_loop::later;
 use crate::model::Model;
 use crate::{appearance, lock_screen, tray};
@@ -20,7 +21,11 @@ use crate::{appearance, lock_screen, tray};
 /// Label of the window.
 pub const LABEL: &str = "menu";
 const WIDTH: f64 = 340.0;
+/// Height with the list. While locked the panel only holds the password field.
 const HEIGHT: f64 = 440.0;
+const LOCKED_HEIGHT: f64 = 58.0;
+/// Height with the field and the reason why macOS did not give the password.
+const DENIED_HEIGHT: f64 = 112.0;
 const GAP: f64 = 6.0;
 /// Longest time between both notices of one click.
 const SAME_CLICK: Duration = Duration::from_millis(250);
@@ -79,7 +84,7 @@ fn open(app: &AppHandle) -> tauri::Result<()> {
                 .theme(appearance::window_theme(theme))
         })
         .build()?;
-    if let Some(frame) = tray::frame(app).and_then(place) {
+    if let Some(frame) = tray::frame(app).and_then(|icon| place(icon, LOCKED_HEIGHT)) {
         panel.as_panel().setFrame_display(frame, true);
     }
     if let Some(window) = app.get_webview_window(LABEL) {
@@ -95,8 +100,23 @@ fn open(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
+/// Gives the panel the height of what it shows after an answer.
+pub fn fit(app: &AppHandle, answer: Answer) {
+    let height = match answer {
+        Answer::Right => HEIGHT,
+        Answer::Wrong => LOCKED_HEIGHT,
+        Answer::Denied => DENIED_HEIGHT,
+    };
+    let Ok(panel) = app.get_webview_panel(LABEL) else { return };
+    if let Some(frame) = tray::frame(app).and_then(|icon| place(icon, height)) {
+        panel.as_panel().setFrame_display(frame, true);
+        // The window is transparent, so its shadow follows what it draws.
+        panel.as_panel().invalidateShadow();
+    }
+}
+
 /// Centers the panel under the icon, inside its display.
-fn place(icon: NSRect) -> Option<NSRect> {
+fn place(icon: NSRect, height: f64) -> Option<NSRect> {
     let middle = icon.origin.x + icon.size.width / 2.0;
     let area = NSScreen::screens(MainThreadMarker::new()?)
         .iter()
@@ -104,8 +124,8 @@ fn place(icon: NSRect) -> Option<NSRect> {
         .find(|f| f.origin.x <= middle && middle < f.origin.x + f.size.width)?;
     let last = area.origin.x + area.size.width - WIDTH - GAP;
     let x = (middle - WIDTH / 2.0).min(last).max(area.origin.x + GAP);
-    let y = icon.origin.y - GAP - HEIGHT;
-    Some(NSRect::new(NSPoint::new(x, y), NSSize::new(WIDTH, HEIGHT)))
+    let y = icon.origin.y - GAP - height;
+    Some(NSRect::new(NSPoint::new(x, y), NSSize::new(WIDTH, height)))
 }
 
 /// Closes the panel unless it waits for another window.

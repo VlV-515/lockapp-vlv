@@ -93,10 +93,6 @@ texts! {
     ThemeSystem: "System", "Sistema";
     Appearance: "Appearance", "Apariencia";
     Protection: "Protection", "Protección";
-    LockedTitle: "This app is locked", "Esta app está bloqueada";
-    LockedHint: "Enter your master password to continue.", "Escribe tu contraseña maestra para continuar.";
-    PanelHint: "Enter your master password to see your apps.", "Escribe tu contraseña maestra para ver tus apps.";
-    ToCloseApp: "to close this app", "para cerrar esta app";
     ProtectedApps: "Protected apps", "Apps protegidas";
     NoLockedAppsHint: "Add one and it will ask for your password when it opens.", "Agrega una y pedirá tu contraseña al abrirse.";
     ProtectionOff: "Protection is off", "La protección está desactivada";

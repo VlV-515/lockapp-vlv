@@ -1,24 +1,22 @@
 <script lang="ts">
-  import { ArrowRight } from '@lucide/svelte';
   import { actions, t, view } from '../lib/app.svelte';
   import { complaint, type TextKey } from '../lib/logic';
-  import Mark from './Mark.svelte';
 
   interface Props {
-    title: string;
-    hint: string;
-    submit: string;
-    size: number;
     /** A message from outside, shown until the next try. */
     notice?: string;
   }
-  const { title, hint, submit, size, notice = '' }: Props = $props();
+  const { notice = '' }: Props = $props();
 
   let password = $state('');
   let problem = $state<TextKey | null>(null);
   let shaking = $state(false);
   let waiting = $state(false);
   let field = $state<HTMLInputElement>()!;
+
+  // A wrong password only turns the field red. What needs an explanation goes below it.
+  const wrong = $derived(problem === 'wrongPassword');
+  const message = $derived(problem ? t(problem) : notice);
 
   $effect(() => field.focus());
 
@@ -32,7 +30,8 @@
     problem = complaint(await actions.unlock(typed));
     waiting = false;
     shaking = problem !== null;
-    field.focus();
+    // The right password already removed the form.
+    field?.focus();
   }
 </script>
 
@@ -40,40 +39,38 @@
 <svelte:window onfocus={() => field.focus()} onclick={() => field.focus()} />
 
 <form class={{ large: view === 'lock' }} {onsubmit}>
-  <Mark {size} {shaking} />
-  <h1>{title}</h1>
-  <p class="muted">{hint}</p>
-  <div class={['entry', { wrong: problem }]}>
-    <input
-      type="password"
-      aria-label={t('password')}
-      placeholder={t('password')}
-      autocomplete="off"
-      aria-invalid={problem !== null}
-      aria-describedby="message"
-      bind:value={password}
-      bind:this={field}
-    />
-    <button aria-label={submit} title={submit}><ArrowRight size={16} strokeWidth={2.5} /></button>
-  </div>
-  <p id="message" class="message" role="alert">{problem ? t(problem) : notice}</p>
+  <input
+    class={{ wrong: problem, shaking }}
+    type="password"
+    aria-label={t('password')}
+    autocomplete="off"
+    aria-invalid={problem !== null}
+    aria-describedby="message"
+    bind:value={password}
+    bind:this={field}
+  />
+  <p id="message" class={{ hidden: wrong || !message }} role="alert">{message}</p>
 </form>
 
 <style>
-  form { display: flex; flex-direction: column; align-items: center; text-align: center; }
-  h1 { margin-top: 22px; font-size: 16px; font-weight: 650; letter-spacing: -0.01em; }
-  p { max-width: 270px; margin-top: 4px; }
-  .entry { display: flex; align-items: center; width: 240px; height: 38px; margin-top: 20px; padding: 0 5px 0 14px; border: 1px solid var(--line); border-radius: 19px; background: var(--panel); }
-  .entry:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
-  .entry.wrong { border-color: var(--danger); }
-  input { flex: 1; border: 0; outline: 0; background: none; -webkit-user-select: text; user-select: text; }
-  input::placeholder { color: var(--muted); opacity: 1; }
-  button { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: var(--on-accent); }
-  button:hover { filter: brightness(1.07); }
-  .message { min-height: 38px; margin-top: 12px; color: var(--danger); font-weight: 500; }
+  form { position: relative; width: 100%; text-align: center; }
+  input { display: block; width: 100%; height: 38px; padding: 0 16px; border: 1px solid var(--line); border-radius: 19px; outline: 0; background: var(--panel); text-align: center; -webkit-user-select: text; user-select: text; }
+  input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+  input.wrong { border-color: var(--danger); }
+  p { margin-top: 10px; color: var(--danger); font-weight: 500; }
+  /* Still read aloud. */
+  .hidden { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 
-  .large h1 { margin-top: 34px; font-size: 24px; }
-  .large p { max-width: 420px; font-size: 14px; }
-  .large .entry { width: 300px; height: 46px; margin-top: 28px; padding: 0 7px 0 18px; border-radius: 23px; font-size: 15px; }
-  .large button { width: 32px; height: 32px; }
+  .large { width: 300px; }
+  .large input { height: 46px; padding: 0 20px; border-radius: 23px; font-size: 15px; }
+  /* Out of the flow, so the field stays in the middle. */
+  .large p:not(.hidden) { position: absolute; top: 100%; left: 50%; width: 420px; margin-top: 16px; transform: translateX(-50%); font-size: 14px; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .shaking { animation: shake 0.35s linear; }
+    @keyframes shake {
+      20%, 60% { transform: translateX(-6px); }
+      40%, 80% { transform: translateX(6px); }
+    }
+  }
 </style>

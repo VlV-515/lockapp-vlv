@@ -131,6 +131,7 @@ pub fn unlock_menu(window: WebviewWindow, password: String) -> Answer {
     let answer = verify(&model, &password);
     model.set_menu_busy(false);
     on_main(&window, move |app| {
+        menu_panel::fit(app, answer);
         if answer == Answer::Right {
             app.state::<Model>().set_menu_unlocked(true);
             emit_state(app);

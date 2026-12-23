@@ -34,7 +34,7 @@ The interface is three small screens whose design matters, and CSS gives full co
 4. The password form loads over the main display. If it fails, the covers stay and the shortcut still works.
 5. The right password removes everything. The app stays unlocked until it quits.
 
-With `Shift + Option + Command + Esc` the app is asked to quit, and the displays stay covered until it does.
+With `Shift + Option + Command + Esc` the app is asked to quit, and the displays stay covered until it does. The lock screen shows only the password field, so it does not mention the shortcut.
 
 The app does not inject into, modify, or sandbox other apps. It is a visual gate.
 
