@@ -9,9 +9,9 @@
 A quiet menu bar app for macOS.<br>
 Free, open source, and local.
 
-[**Download v2.1.0**](https://github.com/VlV-515/lockapp-vlv/releases/tag/v2.1.0) · [Install](#install) · [First run](#first-run) · [What's new](.github/release-notes/v2.1.0.md) · [SourceForge](https://sourceforge.net/projects/lockapp-vlv/)
+[**Download v2.2.0**](https://github.com/VlV-515/lockapp-vlv/releases/tag/v2.2.0) · [Install](#install) · [First run](#first-run) · [What's new](.github/release-notes/v2.2.0.md) · [SourceForge](https://sourceforge.net/projects/lockapp-vlv/)
 
-<img alt="Version 2.1.0" src="https://img.shields.io/badge/version-2.1.0-E6B450?style=flat-square&labelColor=0B0E14">
+<img alt="Version 2.2.0" src="https://img.shields.io/badge/version-2.2.0-E6B450?style=flat-square&labelColor=0B0E14">
 <img alt="macOS 13 or newer" src="https://img.shields.io/badge/macOS-13%2B-73B8FF?style=flat-square&logo=apple&logoColor=white&labelColor=0B0E14">
 <img alt="Built with Rust and Tauri 2" src="https://img.shields.io/badge/Rust-Tauri%202-F26D78?style=flat-square&logo=rust&logoColor=white&labelColor=0B0E14">
 <img alt="MIT license" src="https://img.shields.io/badge/license-MIT-7FD962?style=flat-square&labelColor=0B0E14">
@@ -29,6 +29,7 @@ Free, open source, and local.
 - **Dark, light, or system theme**, with the Ayu palette.
 - **English and Spanish (Mexico).**
 - **Starts at login**, if you want.
+- **Backups.** One encrypted file takes your settings, list and password to another Mac.
 - **Private.** No account, ads, analytics, or cloud. The password stays in your Keychain.
 
 <p align="center">
@@ -42,11 +43,11 @@ Free, open source, and local.
 
 ## Install
 
-1. Download the ZIP and its `.sha256` file from the [2.1.0 release](https://github.com/VlV-515/lockapp-vlv/releases/tag/v2.1.0). [SourceForge](https://sourceforge.net/projects/lockapp-vlv/files/) has the same files.
+1. Download the ZIP and its `.sha256` file from the [2.2.0 release](https://github.com/VlV-515/lockapp-vlv/releases/tag/v2.2.0). [SourceForge](https://sourceforge.net/projects/lockapp-vlv/files/) has the same files.
 2. Optional but recommended: verify the download.
 
    ```bash
-   shasum -a 256 -c Lockapp-vlv-2.1.0-macos-arm64-unsigned.zip.sha256
+   shasum -a 256 -c Lockapp-vlv-2.2.0-macos-arm64-unsigned.zip.sha256
    ```
 
 3. Unzip it and move `Lockapp vlv.app` to `/Applications`.
@@ -70,7 +71,7 @@ The web view exists only while a window is open; in the background there is only
 
 ## What it does not do
 
-Lockapp vlv is a visual gate for your own Mac, not a security boundary. It does not encrypt data, sandbox apps, or stop someone who can use the Terminal. There is no Touch ID, no parental control, no sync, and no import or export.
+Lockapp vlv is a visual gate for your own Mac, not a security boundary. It does not encrypt data, sandbox apps, or stop someone who can use the Terminal. There is no Touch ID, no parental control, and no sync.
 
 ## Development
 

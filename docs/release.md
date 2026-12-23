@@ -4,7 +4,7 @@ GitHub Releases is the primary channel and SourceForge is the mirror.
 
 ## Version
 
-The version lives in `package.json`, and `Cargo.toml` must match; packaging stops if they differ. The current version is `2.1.0`.
+The version lives in `package.json`, and `Cargo.toml` must match; packaging stops if they differ. The current version is `2.2.0`.
 
 ## Build the assets
 
@@ -19,15 +19,15 @@ cargo test --workspace
 The file name carries the architecture of the Mac that builds it:
 
 ```text
-dist/Lockapp-vlv-2.1.0-macos-arm64-unsigned.zip
-dist/Lockapp-vlv-2.1.0-macos-arm64-unsigned.zip.sha256
+dist/Lockapp-vlv-2.2.0-macos-arm64-unsigned.zip
+dist/Lockapp-vlv-2.2.0-macos-arm64-unsigned.zip.sha256
 ```
 
 Verify them from `dist`, so the checksum file stays portable:
 
 ```bash
 cd dist
-shasum -a 256 -c Lockapp-vlv-2.1.0-macos-arm64-unsigned.zip.sha256
+shasum -a 256 -c Lockapp-vlv-2.2.0-macos-arm64-unsigned.zip.sha256
 codesign --verify --deep --strict --verbose=2 "Lockapp vlv.app"
 ```
 
@@ -36,13 +36,13 @@ codesign --verify --deep --strict --verbose=2 "Lockapp vlv.app"
 Use the exact commit that produced the ZIP:
 
 ```bash
-git tag v2.1.0
-git push origin main v2.1.0
-gh release create v2.1.0 \
-  dist/Lockapp-vlv-2.1.0-macos-arm64-unsigned.zip \
-  dist/Lockapp-vlv-2.1.0-macos-arm64-unsigned.zip.sha256 \
-  --title "Lockapp vlv 2.1.0" \
-  --notes-file .github/release-notes/v2.1.0.md
+git tag v2.2.0
+git push origin main v2.2.0
+gh release create v2.2.0 \
+  dist/Lockapp-vlv-2.2.0-macos-arm64-unsigned.zip \
+  dist/Lockapp-vlv-2.2.0-macos-arm64-unsigned.zip.sha256 \
+  --title "Lockapp vlv 2.2.0" \
+  --notes-file .github/release-notes/v2.2.0.md
 ```
 
 Then download the ZIP again and compare its checksum.
